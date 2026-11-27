@@ -13,8 +13,9 @@ GPL — and where the GPL parts' source is.
 Its first start in an empty data directory makes the database: the role `POSTGRES_USER`, a
 superuser with the password `POSTGRES_PASSWORD`, and the database `POSTGRES_DB`, with the settings
 `timescaledb-tune` picks for the machine's memory and processors (or the container's memory limit)
-and TimescaleDB's telemetry off. Connections over the network need the password; `psql` inside the
-container does not.
+and TimescaleDB's telemetry off. Connections over the network need the password and are taken only
+from the networks the container is on itself (`samenet` in `pg_hba.conf`): under compose, the network
+EiN shares with it. `psql` inside the container needs no password.
 
 ## Running it
 
@@ -22,9 +23,10 @@ container does not.
 bash run.sh
 ```
 
-builds the image, starts the container on the host's network and waits until it answers, then
-prints the connection string EiN takes as `POSTGRES_URL`. Run it again to rebuild with the newest
-PostgreSQL and extension releases and restart; the data stays.
+builds the image, starts the container on the host's network, listening on the host's loopback
+alone, and waits until it answers, then prints the connection string EiN takes as `POSTGRES_URL`.
+Run it again to rebuild with the newest PostgreSQL and extension releases and restart; the data
+stays.
 
 | Variable            | Default               | What it sets                                     |
 | ------------------- | --------------------- | ------------------------------------------------ |
@@ -32,12 +34,15 @@ PostgreSQL and extension releases and restart; the data stays.
 | `PGPORT`            | `5432`                | the port                                         |
 | `PG_CONTAINER_NAME` | `postgres`            | the container's name                             |
 | `POSTGRES_USER`     | `ein`                 | the role EiN connects as, made on first start    |
-| `POSTGRES_PASSWORD` | `ein`                 | its password                                     |
+| `POSTGRES_PASSWORD` | one made at first run | its password                                     |
 | `POSTGRES_DB`       | `ein`                 | the database                                     |
 
-Two servers on one host need their own port and container name, and their own data directory.
-The role is the server's superuser, which is what lets EiN create and update its extensions; the
-defaults suit a machine nobody else reaches, so set a password of your own anywhere else.
+Without `POSTGRES_PASSWORD`, the first run makes a random password and keeps it beside the data
+directory, in `<PGDATA_HOST_PATH>.password` (`~/services/postgres.password`), readable by you
+alone; later runs read it from there. The role takes the password at every start, so a database
+made with another one, or a password set by hand, is changed to it. Two servers on one host need
+their own port and container name, and their own data directory. The role is the server's
+superuser, which is what lets EiN create and update its extensions.
 
 ## The cache across a restart
 
